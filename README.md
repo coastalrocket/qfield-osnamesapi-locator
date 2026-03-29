@@ -1,30 +1,39 @@
-# QField GeoMapFish Locator Plugin
+# QField OS Names Locator Plugin
 
-This [QField](https://qfield.org) plugin serves as a template to integrate
-a [GeoMapFish service](https://geomapfish.org/) into the QField search bar. The plugin relies on new
-functionalities within the plugin framework introduced in QField 3.5.
+This [QField](https://qfield.org) plugin integrates Ordnance Survey's
+[OS Names API](https://docs.os.uk/os-apis/accessing-os-apis/os-names-api)
+into the QField search bar.
 
 ## Installation
 
-To install the plugin, [download the plugin from the releases page](https://github.com/opengisch/qfield-geomapfish-locator/releases)
-and follow the [plugin installation guide](https://docs.qfield.org/how-to/plugins/#application-plugins) to install
-the zipped plugin in QField.
+To install the plugin, download the plugin zip from your release artifact and
+follow the [plugin installation guide](https://docs.qfield.org/how-to/plugins/#application-plugins)
+to install it in QField.
 
 ## Usage
 
-To start searches once the plugin is installed, expand the search bar, type
-the prefix gmf followed by the search string, and wait for the GeoMapFish
-service to provide you with results:
+To start searching once the plugin is installed and configured:
 
-[Screencast](https://github.com/user-attachments/assets/63ae86c2-b59c-4a7f-ae73-1c39ee2bafe8)
+1. Open plugin settings and provide your OS Data Hub API key.
+2. Expand the search bar.
+3. Type the prefix `osn` followed by the search string.
+
+The plugin calls the OS Names `find` endpoint and returns matching place names
+as point results. Tapping a result centers the map and highlights the geometry.
 
 ## Customization
 
-Users and plugin authors are encouraged to explore the plugin code. To change
-the GeoMapFish service used by the plugin, look for the the "service_url"
-and "service_crs" attached to the parameters property of the QFieldLocatorFilter
-item in main.qml 
+Users and plugin authors are encouraged to explore the plugin code. You can
+customize:
 
-You can customize the search bar prefix by changing the prefix property 
-of the QFieldLocatorFilter item. By having unique prefixes, you can
-integrate multiple services.
+- `service_url` (default `https://api.os.uk/search/names/v1/find`)
+- `service_api_key` (required)
+- `service_crs` (default `EPSG:27700`)
+- `service_max_results` (default `20`, max `100`)
+
+These values are provided through the `QFieldLocatorFilter.parameters` in
+`main.qml`.
+
+## Thanks
+
+Forked https://github.com/opengisch/qfield-geomapfish-locator to use the Ordnance Survey's OS Names API.

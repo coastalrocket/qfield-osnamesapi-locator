@@ -1,7 +1,7 @@
 [general]
-name=GeoMapFish Locator
-description=Adds GeoMapFish services into the search bar
-author=OPENGIS.ch
+name=OS Names Locator
+description=Adds Ordnance Survey OS Names search into the QField search bar
+author=Andrew Bailey
 icon=icon.svg
-version=1.5
-homepage=https://www.opengis.ch/
+version=1.0
+homepage=https://github.com/coastalrocket

@@ -11,37 +11,22 @@ Item {
   property var mainWindow: iface.mainWindow()
   property var mapCanvas: iface.mapCanvas()
 
-  readonly property var presets: [
-    { name: "GeoMapFish Demo", url: "https://geomapfish-demo-2-9.camptocamp.com/search", crs: "EPSG:2056" },
-    { name: "SIGIP", url: "https://www.sigip.ch/search", crs: "EPSG:2056" },
-    { name: "Cartoriviera", url: "https://map.cartoriviera.ch/search", crs: "EPSG:2056" },
-    { name: "SITN", url: "https://sitn.ne.ch/search", crs: "EPSG:2056" }
-  ]
-
-  function getPresetByName(name) {
-    return presets.find(p => p.name === name);
-  }
-
-  function getActivePreset() {
-    return getPresetByName(settings.service_endpoint) || presets[0];
-  }
-
   Component.onCompleted: {
-    geoMapFishLocatorFilter.locatorBridge.registerQFieldLocatorFilter(geoMapFishLocatorFilter);
+    osNamesLocatorFilter.locatorBridge.registerQFieldLocatorFilter(osNamesLocatorFilter);
   }
 
   Component.onDestruction: {
-    geoMapFishLocatorFilter.locatorBridge.deregisterQFieldLocatorFilter(geoMapFishLocatorFilter);
+    osNamesLocatorFilter.locatorBridge.deregisterQFieldLocatorFilter(osNamesLocatorFilter);
   }
 
   Settings {
     id: settings
-    category: "qfield-geomapfish-locator"
+    category: "qfield-osnamesapi-locator"
 
-    property string service_endpoint: "GeoMapFish Demo"
-    property string service_crs: ""
-    property string service_custom_url: ""
-    property string service_custom_url_history: "[]"
+    property string service_url: "https://api.os.uk/search/names/v1/find"
+    property string service_crs: "EPSG:27700"
+    property string service_api_key: ""
+    property int service_max_results: 20
   }
 
   function configure() {
@@ -49,20 +34,22 @@ Item {
   }
 
   QFieldLocatorFilter {
-    id: geoMapFishLocatorFilter
-    name: "GeoMapFish"
-    displayName: "GeoMapFish"
-    prefix: "gmf"
+    id: osNamesLocatorFilter
+    name: "OS Names"
+    displayName: "OS Names"
+    prefix: "osn"
     locatorBridge: iface.findItemByObjectName('locatorBridge')
     parameters: {
-      "service_url": settings.service_custom_url || plugin.getActivePreset().url,
-      "service_crs": settings.service_crs || plugin.getActivePreset().crs
+      "service_url": settings.service_url,
+      "service_crs": settings.service_crs,
+      "service_api_key": settings.service_api_key,
+      "max_results": settings.service_max_results
     }
-    source: Qt.resolvedUrl('geomapfish.qml')
+    source: Qt.resolvedUrl('osnames.qml')
 
     Component.onCompleted: {
-      if (geoMapFishLocatorFilter.description !== undefined) {
-        geoMapFishLocatorFilter.description = "Returns GeoMapFish search results."
+      if (osNamesLocatorFilter.description !== undefined) {
+        osNamesLocatorFilter.description = "Returns Ordnance Survey OS Names search results."
       }
     }
 
@@ -107,79 +94,16 @@ Item {
     modal: true
     font: Theme.defaultFont
     standardButtons: Dialog.Ok | Dialog.Cancel
-    title: qsTr("GeoMapFish Search Settings")
+    title: qsTr("OS Names Search Settings")
     x: (mainWindow.width - width) / 2
     y: (mainWindow.height - height) / 2
     width: mainWindow.width * 0.8
 
-    property var urlHistory: []
-
-    function loadHistory() {
-      try {
-        urlHistory = JSON.parse(settings.service_custom_url_history);
-        if (!Array.isArray(urlHistory)) urlHistory = [];
-      } catch (e) {
-        urlHistory = [];
-      }
-    }
-
-    function saveToHistory(url, crs) {
-      urlHistory = urlHistory.filter(e => e.url !== url);
-      urlHistory.unshift({ url: url, crs: crs });
-      if (urlHistory.length > 10) urlHistory.length = 10;
-      settings.service_custom_url_history = JSON.stringify(urlHistory);
-    }
-
-    function deleteFromHistory() {
-      const url = customUrlCombo.editText.trim();
-      urlHistory = urlHistory.filter(e => e.url !== url);
-      settings.service_custom_url_history = JSON.stringify(urlHistory);
-      updateCustomUrlCombo();
-    }
-
-    function updateCustomUrlCombo() {
-      customUrlCombo.model = urlHistory.map(e => e.url);
-    }
-
-    function updateUI() {
-      const isCustom = endpointCombo.currentText === qsTr("Custom");
-      customUrlRow.visible = isCustom;
-
-      if (isCustom) {
-        updateCustomUrlCombo();
-        const currentUrl = customUrlCombo.editText.trim();
-        const saved = urlHistory.find(e => e.url === currentUrl);
-        serviceCrsTextField.text = saved ? saved.crs : (settings.service_crs || plugin.getActivePreset().crs);
-
-        Qt.callLater(() => {
-          customUrlCombo.forceActiveFocus();
-          Qt.inputMethod.show();
-        });
-      } else {
-        const preset = plugin.getPresetByName(endpointCombo.currentText);
-        if (preset) {
-          serviceCrsTextField.text = preset.crs;
-        }
-      }
-    }
-
     onOpened: {
-      loadHistory();
-
-      let endpointItems = presets.map(p => p.name);
-      endpointItems.push(qsTr("Custom"));
-      endpointCombo.model = endpointItems;
-
-      const isCustom = settings.service_custom_url !== "";
-      if (isCustom) {
-        endpointCombo.currentIndex = endpointCombo.model.length - 1;
-        customUrlCombo.editText = settings.service_custom_url;
-      } else {
-        const idx = endpointCombo.model.indexOf(settings.service_endpoint);
-        endpointCombo.currentIndex = idx !== -1 ? idx : 0;
-      }
-
-      updateUI();
+      serviceUrlTextField.text = settings.service_url;
+      serviceApiKeyTextField.text = settings.service_api_key;
+      serviceCrsTextField.text = settings.service_crs;
+      maxResultsSpinBox.value = settings.service_max_results;
     }
 
     ColumnLayout {
@@ -187,46 +111,31 @@ Item {
       spacing: 10
 
       Label {
-        id: serviceUrlLabel
         text: qsTr("Service URL")
         font: Theme.defaultFont
       }
 
-      ComboBox {
-        id: endpointCombo
+      TextField {
+        id: serviceUrlTextField
         Layout.fillWidth: true
         font: Theme.defaultFont
-        onActivated: settingsDialog.updateUI()
-      }
-
-      RowLayout {
-        id: customUrlRow
-        Layout.fillWidth: true
-        spacing: 8
-        visible: false
-
-        ComboBox {
-          id: customUrlCombo
-          Layout.fillWidth: true
-          font: Theme.defaultFont
-          editable: true
-          onEditTextChanged: settingsDialog.updateUI()
-        }
-
-        QfToolButton {
-          id: deleteButton
-          bgcolor: "transparent"
-          iconSource: Theme.getThemeVectorIcon("ic_delete_forever_white_24dp")
-          iconColor: Theme.mainTextColor
-          onClicked: {
-            settingsDialog.deleteFromHistory();
-            mainWindow.displayToast(qsTr("Removed URL"));
-          }
-        }
+        placeholderText: qsTr("https://api.os.uk/search/names/v1/find")
       }
 
       Label {
-        id: serviceCrsLabel
+        text: qsTr("API Key")
+        font: Theme.defaultFont
+      }
+
+      TextField {
+        id: serviceApiKeyTextField
+        Layout.fillWidth: true
+        font: Theme.defaultFont
+        echoMode: TextInput.Password
+        placeholderText: qsTr("Enter your OS Data Hub API key")
+      }
+
+      Label {
         text: qsTr("Service CRS")
         font: Theme.defaultFont
       }
@@ -235,7 +144,21 @@ Item {
         id: serviceCrsTextField
         Layout.fillWidth: true
         font: Theme.defaultFont
-        placeholderText: qsTr("e.g., EPSG:2056")
+        placeholderText: qsTr("e.g., EPSG:27700")
+      }
+
+      Label {
+        text: qsTr("Max Results")
+        font: Theme.defaultFont
+      }
+
+      SpinBox {
+        id: maxResultsSpinBox
+        from: 1
+        to: 100
+        value: 20
+        editable: true
+        Layout.fillWidth: true
       }
 
       Label {
@@ -245,50 +168,39 @@ Item {
         font: Theme.defaultFont
         color: Theme.secondaryTextColor
         wrapMode: Text.WordWrap
-        text: qsTr("GeoMapFish is an open source project allowing you to build rich and extensible WebGIS applications. To know more about it, <a href=\"https://geomapfish.org/\">visit its website</a>.")
+        text: qsTr("OS Names is Ordnance Survey's place-name search service. To know more about it, <a href=\"https://docs.os.uk/os-apis/accessing-os-apis/os-names-api\">visit the documentation</a>.")
 
         onLinkActivated: link => { Qt.openUrlExternally(link); }
       }
     }
 
     onAccepted: {
+      const url = serviceUrlTextField.text.trim();
+      const apiKey = serviceApiKeyTextField.text.trim();
       const crs = serviceCrsTextField.text.trim();
 
+      if (!url) {
+        mainWindow.displayToast(qsTr("Service URL is required"));
+        return;
+      }
+      if (!url.startsWith("http://") && !url.startsWith("https://")) {
+        mainWindow.displayToast(qsTr("Invalid URL entered"));
+        return;
+      }
+      if (!apiKey) {
+        mainWindow.displayToast(qsTr("API key is required"));
+        return;
+      }
       if (!crs) {
         mainWindow.displayToast(qsTr("CRS is required"));
         return;
       }
 
-      const isCustom = endpointCombo.currentText === qsTr("Custom");
-
-      if (isCustom) {
-        const url = customUrlCombo.editText.trim();
-        if (!url) {
-          mainWindow.displayToast(qsTr("URL is required"));
-          return;
-        }
-        if (!url.startsWith("http://") && !url.startsWith("https://")) {
-          mainWindow.displayToast(qsTr("Invalid URL entered"));
-          return;
-        }
-
-        settings.service_endpoint = "Custom";
-        settings.service_custom_url = url;
-        settings.service_crs = crs;
-        saveToHistory(url, crs);
-        mainWindow.displayToast(qsTr("Settings stored"));
-      } else {
-        const preset = plugin.getPresetByName(endpointCombo.currentText);
-        settings.service_endpoint = endpointCombo.currentText;
-        settings.service_custom_url = "";
-        settings.service_crs = crs;
-
-        if (preset && crs !== preset.crs) {
-          mainWindow.displayToast(qsTr("Preset CRS changed"));
-        } else {
-          mainWindow.displayToast(qsTr("Settings stored"));
-        }
-      }
+      settings.service_url = url;
+      settings.service_api_key = apiKey;
+      settings.service_crs = crs;
+      settings.service_max_results = maxResultsSpinBox.value;
+      mainWindow.displayToast(qsTr("Settings stored"));
     }
   }
 }
